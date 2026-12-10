@@ -1,0 +1,34 @@
+# Installation (see the README):
+#   conda env create -f environment.yml && conda activate blazarpfn
+#   pip install --force-reinstall --no-deps numpy==1.23.5 scipy==1.15.2
+#   pip install -e .
+# Versions pinned to the environment that produced the results (macOS arm64, CPU). The middle pip line
+# replaces the conda-forge numpy and scipy with the PyPI wheels of the same versions: their linear
+# algebra (OpenBLAS 0.3.20 for numpy, Accelerate for scipy) is the one of the results; without it,
+# P_BLL changes by ~5e-3 and the UMAP rearranges. torch and tabpfn come from pip, as originally.
+name: blazarpfn
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - numpy=1.23.5
+  - pandas=2.2.3
+  - scipy=1.15.2
+  - scikit-learn=1.2.2
+  - matplotlib=3.7.2
+  - seaborn=0.12.2
+  - astropy=7.1.0
+  - astroquery=0.4.7
+  - numba=0.58.1
+  - pynndescent=0.5.10
+  - umap-learn=0.5.4
+  - setuptools=66.1.1     # umap-learn 0.5.4 imports pkg_resources, absent from recent setuptools
+  - xgboost=2.1.0
+  - optuna=4.2.1
+  - joblib=1.4.2
+  - jupyterlab
+  - pytest
+  - pip
+  - pip:
+      - torch==2.6.0
+      - tabpfn==2.0.6

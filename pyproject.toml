@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blazarpfn"
+version = "1.0"
+description = "Unified scheme of blazar evolution: the TabPFN latent space of Fermi 4LAC-DR3"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["blazarpfn"]
