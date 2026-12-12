@@ -42,7 +42,14 @@ def load_4lac(data_dir=DATA_DIR):
 
 def select_blazars(df):
     """Keeps the unflagged sources of class BLL / FSRQ / BCU; a redshift of 0 or infinity -> NaN.
-    PREDICTED_CLASS: the class if it is BLL or FSRQ, NaN for the BCUs (to be predicted)."""
+    PREDICTED_CLASS: the class if it is BLL or FSRQ, NaN for the BCUs (to be predicted).
+
+    Args:
+        df (pd.DataFrame): full 4LAC-DR3 (load_4lac).
+
+    Returns:
+        pd.DataFrame: the blazars, index 0..N-1, CLASS in upper case, with the PREDICTED_CLASS column.
+    """
     df = df[df["Flags"] == 0].copy()
     df["CLASS"] = df["CLASS"].str.upper()
     df = df[df["CLASS"].isin(BLAZAR_CLASSES)].reset_index(drop=True)
@@ -79,7 +86,16 @@ def central_engine(paliya):
 # --- the final DataFrame
 
 def build_4lac(data_dir=DATA_DIR):
-    """4LAC-DR3 blazars, completed with the central engine of Paliya et al. (2021) when it is known."""
+    """4LAC-DR3 blazars, completed with the central engine of Paliya et al. (2021) when it is known.
+
+    Args:
+        data_dir (pathlib.Path): folder of the data files (4LAC-DR3 FITS tables, cache of the table of
+            Paliya et al., downloaded from VizieR at the first call).
+
+    Returns:
+        pd.DataFrame: one row per blazar, index 0..N-1: the 4LAC-DR3 columns (select_blazars) and those of
+        central_engine (NaN for the sources missing from the table of Paliya et al.).
+    """
     df = select_blazars(load_4lac(data_dir))
     engine = central_engine(fetch_paliya2021(data_dir))
     return df.merge(engine, on="Source_Name", how="left", validate="one_to_one")

@@ -22,6 +22,7 @@ from blazarpfn.embeddings import blazar_embeddings, load_reference      # noqa: 
 
 
 def main():
+    """Command line: computes the embeddings table and the test sample, and writes them to --out."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "results"))
     ap.add_argument("--no-align", action="store_true", help="keep the raw UMAP frame")

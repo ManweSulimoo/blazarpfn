@@ -37,14 +37,17 @@ LIMITS = dict(xlim=(-6.5, 13), ylim=(-0.5, 13))
 # --- helpers
 
 def _ax(ax, figsize=(10, 8)):
+    """ax, or the axes of a new figure of size figsize if ax is None."""
     return plt.subplots(figsize=figsize)[1] if ax is None else ax
 
 
 def _xy(cat):
+    """Coordinates (embeddings_0, embeddings_1) of the sources in the latent space, array (N, 2)."""
     return cat[EMBEDDING_COLUMNS].to_numpy()
 
 
 def _latent_axes(ax):
+    """Axis labels and tick size of a latent-space panel; returns ax."""
     ax.set_xlabel(r"$\mathrm{UMAP}_1$", fontsize=FS)
     ax.set_ylabel(r"$\mathrm{UMAP}_2$", fontsize=FS)
     ax.tick_params(labelsize=FS - 4)
@@ -52,6 +55,7 @@ def _latent_axes(ax):
 
 
 def _dot(color, label):
+    """Legend entry: a round marker of the given colour and label."""
     return Line2D([0], [0], marker="o", color="w", markerfacecolor=color, markeredgecolor="k", markersize=12, label=label)
 
 

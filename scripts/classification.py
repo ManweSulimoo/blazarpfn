@@ -39,6 +39,7 @@ STEPS = ["cv", "importances", "bootstrap"]
 
 
 def main():
+    """Command line: runs the steps not skipped (cv, importances, bootstrap) and writes their tables to --out."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(ROOT / "results"))
     ap.add_argument("--skip", nargs="*", default=[], choices=STEPS)

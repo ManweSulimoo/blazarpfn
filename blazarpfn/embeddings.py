@@ -39,19 +39,44 @@ def tabpfn(seed=TABPFN_SEED, device=DEVICE):
 
 
 def fit_tabpfn(X_train, y_train, seed=TABPFN_SEED, device=DEVICE):
-    """TabPFN conditioned on the training sample."""
+    """TabPFN conditioned on the training sample.
+
+    Args:
+        X_train (np.ndarray): training features, shape (n, n_features).
+        y_train (np.ndarray): training labels, shape (n,), 0 (BLL) or 1 (FSRQ).
+        seed (int): internal seed of TabPFNClassifier.
+        device (str): "cpu", "mps" or "cuda".
+
+    Returns:
+        TabPFNClassifier: the conditioned model (no weights are trained).
+    """
     return tabpfn(seed, device).fit(X_train, y_train)
 
 
 def latent(model, X):
-    """Embeddings (N, n_estimators x 192): the TabPFN estimators put end to end."""
+    """Embeddings (N, n_estimators x 192): the TabPFN estimators put end to end.
+
+    Args:
+        model (TabPFNClassifier): TabPFN conditioned on the training sample (fit_tabpfn).
+        X (np.ndarray): features of the sources, shape (N, n_features).
+
+    Returns:
+        np.ndarray: the embeddings, shape (N, n_estimators x 192).
+    """
     emb = model.get_embeddings(X, data_source="test")        # (n_estimators, N, 192)
     return emb.transpose(1, 0, 2).reshape(emb.shape[1], -1)
 
 
 @dataclass
 class Projection:
-    """PCA then 2D UMAP, fitted once, then xy -> xy R + t to fix the frame."""
+    """PCA then 2D UMAP, fitted once, then xy -> xy R + t to fix the frame.
+
+    Attributes:
+        pca (PCA): fitted PCA.
+        umap (umap.UMAP): fitted 2D UMAP.
+        rotation (np.ndarray): R, rotation (or reflection) of the frame, shape (2, 2).
+        offset (np.ndarray): t, translation of the frame, shape (2,).
+    """
     pca: PCA
     umap: umap.UMAP
     rotation: np.ndarray = field(default_factory=lambda: np.eye(2))
@@ -59,12 +84,30 @@ class Projection:
 
     @classmethod
     def fit(cls, emb, n_pca=N_PCA, seed=SEED):
+        """Fits the PCA, then the UMAP on the PCA components; the frame is left as is (R = identity, t = 0).
+
+        Args:
+            emb (np.ndarray): embeddings of the fitting sources (the test sample), shape (N, 768).
+            n_pca (int): number of PCA components kept before the UMAP.
+            seed (int): seed of the PCA and of the UMAP (the UMAP then runs on a single thread).
+
+        Returns:
+            Projection: the fitted projection.
+        """
         pca = PCA(n_components=n_pca, random_state=seed)
         reducer = umap.UMAP(n_components=2, random_state=seed, n_jobs=1)   # a seed implies a single thread
         reducer.fit(pca.fit_transform(emb))
         return cls(pca, reducer)
 
     def __call__(self, emb):
+        """Projects embeddings into the frame: PCA, UMAP, then xy R + t.
+
+        Args:
+            emb (np.ndarray): embeddings, shape (N, 768).
+
+        Returns:
+            np.ndarray: coordinates, shape (N, 2).
+        """
         return self.umap.transform(self.pca.transform(emb)) @ self.rotation + self.offset
 
     def fitted(self):
@@ -73,7 +116,13 @@ class Projection:
 
     def align(self, xy, reference):
         """Frame fixed by Procrustes: the rotation (or reflection) and translation that bring the
-        points xy (already projected by self) as close as possible to reference, with no change of scale."""
+        points xy (already projected by self) as close as possible to reference, with no change of scale.
+        rotation and offset are updated in place.
+
+        Args:
+            xy (np.ndarray): points already projected by self, shape (n, 2).
+            reference (np.ndarray): the same points in the target frame, shape (n, 2).
+        """
         mu, mu_ref = xy.mean(0), reference.mean(0)
         r, _ = orthogonal_procrustes(xy - mu, reference - mu_ref)
         self.rotation = self.rotation @ r
@@ -89,7 +138,18 @@ def load_reference(data_dir=DATA_DIR):
 def blazar_embeddings(df, reference=None):
     """Table (Source_Name, embeddings_0, embeddings_1, BLL_Proba) aligned with df, and the intermediate
     steps for the figures. If reference is given (see load_reference), the projection is brought into
-    its frame, using the sources in common."""
+    its frame, using the sources in common.
+
+    Args:
+        df (pd.DataFrame): catalogue of blazars (dataframe.build_4lac).
+        reference (pd.DataFrame or None): published table whose frame is used; None: raw UMAP frame.
+
+    Returns:
+        tuple: (table, steps):
+            table (pd.DataFrame): Source_Name, embeddings_0, embeddings_1 and BLL_Proba, one row per source of df;
+            steps (dict): "model" (fitted TabPFNClassifier), "projection" (Projection), "X", "X_train",
+                "y_train", "X_test", "y_test", and "xy_test" (coordinates of the test sample).
+    """
     X = transform_features(df)
     X_train, X_test, y_train, y_test = split(df, X)
     model = fit_tabpfn(X_train, y_train)
@@ -113,7 +173,18 @@ def blazar_embeddings(df, reference=None):
 
 
 def with_embeddings(df, table):
-    """The catalogue completed with the table (embeddings_0, embeddings_1, BLL_Proba), same index."""
+    """The catalogue completed with the table (embeddings_0, embeddings_1, BLL_Proba), same index.
+
+    Args:
+        df (pd.DataFrame): catalogue of blazars (dataframe.build_4lac).
+        table (pd.DataFrame): embeddings table (blazar_embeddings or load_reference).
+
+    Returns:
+        pd.DataFrame: df with the columns embeddings_0, embeddings_1 and BLL_Proba.
+
+    Raises:
+        ValueError: if a source of df has no embedding in table.
+    """
     cols = ["Source_Name", *EMBEDDING_COLUMNS, "BLL_Proba"]
     out = df.merge(table[cols], on="Source_Name", how="left", validate="one_to_one")
     if out[EMBEDDING_COLUMNS].isna().any().any():
