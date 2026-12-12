@@ -28,12 +28,14 @@ needs_reference = pytest.mark.skipif(not (DATA_DIR / REFERENCE_CSV).exists(), re
 
 @pytest.fixture(scope="module")
 def df():
+    """Catalogue of the 4LAC-DR3 blazars (build_4lac), shared by the tests of the module."""
     from blazarpfn.dataframe import build_4lac
     return build_4lac()
 
 
 @needs_data
 def test_catalogue(df):
+    """Number of blazars per class, decoded text and consistent Eddington ratio."""
     assert len(df) == 3120
     assert df["CLASS"].value_counts().to_dict() == {"BLL": 1335, "BCU": 1115, "FSRQ": 670}
     assert (df["Flags"] == 0).all() and df.index.equals(pd.RangeIndex(len(df)))
@@ -48,6 +50,7 @@ def test_catalogue(df):
 
 @needs_data
 def test_preprocessing(df):
+    """X aligned with the catalogue, NaN where the value is missing or negative, stratified samples."""
     from blazarpfn.preprocessing import split, transform_features
     X = transform_features(df)
     assert X.shape == (3120, len(FEATURES))
@@ -60,6 +63,7 @@ def test_preprocessing(df):
 
 
 def test_alignment():
+    """Projection.align recovers a known rotation (with a reflection) and translation."""
     from blazarpfn.embeddings import Projection
     rng = np.random.default_rng(0)
     xy = rng.normal(size=(200, 2))
@@ -72,6 +76,7 @@ def test_alignment():
 
 
 def test_population_bounds():
+    """The bounds 0.2 and 0.9 belong to the transition; an unknown P_BLL gives None."""
     p = pd.Series([0.0, 0.1999, 0.2, 0.5, 0.9, 0.9001, 1.0, np.nan])
     assert population(p).tolist() == ["FSRQ-like", "FSRQ-like", "Transition", "Transition", "Transition",
                                       "BL Lac-like", "BL Lac-like", None]
@@ -80,6 +85,7 @@ def test_population_bounds():
 @needs_data
 @needs_reference
 def test_paper_numbers(df):
+    """From the published table: mean redshift ± 1 sigma of each population and CLB candidates, as in the paper."""
     from blazarpfn.dataframe import clb_candidates, load_kang_clbs
     from blazarpfn.embeddings import load_reference, with_embeddings
     cat = with_embeddings(df, load_reference())
@@ -91,12 +97,14 @@ def test_paper_numbers(df):
 
 
 def test_nested_cross_validate(monkeypatch):
+    """Nested cross-validation on synthetic data: the folds of cross_validate, search on the training part only."""
     from sklearn.datasets import make_classification
     from sklearn.model_selection import StratifiedKFold
     from blazarpfn import classification as clf
     X, y = make_classification(n_samples=200, n_features=6, random_state=0)
     searched, tune = [], clf.tune_xgboost
     def spy(X_train, y_train, **kw):                                  # rows given to the hyperparameter search
+        """tune_xgboost, recording the rows it is given."""
         searched.append(X_train)
         return tune(X_train, y_train, **kw)
     monkeypatch.setattr(clf, "tune_xgboost", spy)
@@ -110,6 +118,7 @@ def test_nested_cross_validate(monkeypatch):
 
 
 def test_paired_differences():
+    """Differences computed fold by fold, whatever the order of the rows; ValueError if a fold is missing."""
     from blazarpfn.classification import paired_differences
     folds = pd.DataFrame({
         "model": ["TabPFN"] * 4 + ["XGBoost"] * 4,

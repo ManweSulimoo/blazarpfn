@@ -21,7 +21,16 @@ from .config import FEATURES, LABELLED_CLASSES, LABELS, SEED, TEST_SIZE
 
 def transform_features(df, features=FEATURES, standardize=True):
     """X (N, n_features), aligned with the rows of df: log10(x + eps), then standardisation
-    (TabPFN; XGBoost, insensitive to scale, takes standardize=False)."""
+    (TabPFN; XGBoost, insensitive to scale, takes standardize=False).
+
+    Args:
+        df (pd.DataFrame): catalogue of blazars (dataframe.build_4lac).
+        features (list): columns of df to transform.
+        standardize (bool): standardise each column after the log10 (fitted on all the rows of df).
+
+    Returns:
+        np.ndarray: X, shape (N, n_features); NaN where the value is missing, zero, infinite or negative.
+    """
     x = df[features].astype("float64").replace([0, np.inf, -np.inf], np.nan)   # the FITS columns are float32
     eps = max(x[x > 0].min().min() * 1e-2, 1e-20)
     with np.errstate(invalid="ignore"):      # log of a negative value -> NaN, on purpose
@@ -40,6 +49,16 @@ def labels(df):
 
 
 def split(df, X, test_size=TEST_SIZE, seed=SEED):
-    """(X_train, X_test, y_train, y_test) drawn from the BLL + FSRQ, stratified by class."""
+    """Training and test samples drawn from the BLL + FSRQ, stratified by class.
+
+    Args:
+        df (pd.DataFrame): catalogue of blazars (dataframe.build_4lac).
+        X (np.ndarray): features aligned with the rows of df (transform_features), shape (N, n_features).
+        test_size (float): fraction of the BLL + FSRQ kept for the test sample.
+        seed (int): seed of the draw.
+
+    Returns:
+        tuple: (X_train, X_test, y_train, y_test): features (n, n_features) and labels (n,), 0 (BLL) or 1 (FSRQ).
+    """
     y = labels(df)
     return train_test_split(X[labelled_mask(df)], y, test_size=test_size, stratify=y, random_state=seed)
