@@ -28,6 +28,7 @@ blazarpfn/               the library
   analysis.py            P_BLL populations and statistics of their properties
   classification.py      TabPFN against XGBoost, P_BLL thresholds and uncertainties, feature importance
   plots.py               the paper's figures, one panel per function
+  logging_utils.py       the log of the scripts: console and results/<script>.log
 scripts/
   embeddings.py          latent space and P_BLL -> results/blazar_unification.csv
   classification.py      cross-validation, importances, bootstrap -> results/
@@ -72,6 +73,9 @@ On first use, TabPFN downloads its weights (`Prior-Labs/TabPFN-v2-clf` on Huggin
 python scripts/embeddings.py        # ~2 min on CPU
 python scripts/classification.py    # ~32 min on CPU (18 cores): Optuna, cross-validation, importances, bootstrap
 ```
+
+Each script logs its progress (date, level and source of each message) to the console and to
+`results/<script>.log`.
 
 In `classification.py`, Optuna and the cross-validation take ~7 min, ~4.5 of them for the nested cross-validation of XGBoost. Most of the time goes to the TabPFN permutation importance (~18 min) and to the bootstrap (~6 min); `--skip importances bootstrap` skips them. On GPU, TabPFN is ~6 times faster (see Reproducibility).
 
