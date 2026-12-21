@@ -22,18 +22,16 @@ Writes to results/:
 import argparse
 import json
 import os
-import sys
 from pathlib import Path
 
 import pandas as pd
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from blazarpfn import classification as clf                                          # noqa: E402
-from blazarpfn.config import (                                                       # noqa: E402
+from blazarpfn import classification as clf
+from blazarpfn.config import (
     CV_FOLDS, DEVICE, FEATURES, FEATURES_XGB, N_BOOTSTRAP, N_PERMUTATIONS_TABPFN, ROOT,
 )
-from blazarpfn.dataframe import build_4lac                                           # noqa: E402
-from blazarpfn.preprocessing import labelled_mask, labels, split, transform_features  # noqa: E402
+from blazarpfn.dataframe import build_4lac
+from blazarpfn.preprocessing import labelled_mask, labels, split, transform_features
 
 STEPS = ["cv", "importances", "bootstrap"]
 
