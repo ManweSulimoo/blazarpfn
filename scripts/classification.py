@@ -17,10 +17,12 @@ Writes to results/:
   * paired_differences.csv: TabPFN - XGBoost fold by fold, mean ± standard deviation over the folds;
   * importances_tabpfn.csv, importances_xgboost.csv: permutation importance (3 metrics),
     the longest step (~18 min on CPU);
-  * bcu_bootstrap.csv: mean P_BLL and standard deviation of the BCUs over N_BOOTSTRAP TabPFN models.
+  * bcu_bootstrap.csv: mean P_BLL and standard deviation of the BCUs over N_BOOTSTRAP TabPFN models;
+  * classification.log: the log of the run, also shown on the console.
 """
 import argparse
 import json
+import logging
 import os
 from pathlib import Path
 
@@ -31,8 +33,10 @@ from blazarpfn.config import (
     CV_FOLDS, DEVICE, FEATURES, FEATURES_XGB, N_BOOTSTRAP, N_PERMUTATIONS_TABPFN, ROOT,
 )
 from blazarpfn.dataframe import build_4lac
+from blazarpfn.logging_utils import setup_logging
 from blazarpfn.preprocessing import labelled_mask, labels, split, transform_features
 
+log = logging.getLogger("classification")
 STEPS = ["cv", "importances", "bootstrap"]
 
 
@@ -49,7 +53,8 @@ def main():
     jobs = a.jobs or (os.cpu_count() if DEVICE == "cpu" else 1)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    print(f"TabPFN on {DEVICE} ({jobs} processes)", flush=True)
+    setup_logging(log.name, out / "classification.log")
+    log.info("TabPFN on %s (%d processes)", DEVICE, jobs)
 
     df = build_4lac()
     mask, y = labelled_mask(df), labels(df)
@@ -61,28 +66,28 @@ def main():
     if params_path.exists():
         params = json.loads(params_path.read_text())
     else:
-        print("Optuna: XGBoost hyperparameters...", flush=True)
+        log.info("Optuna: XGBoost hyperparameters...")
         params = clf.tune_xgboost(X_xgb[mask], y)
         params_path.write_text(json.dumps(params, indent=2))
 
     if "cv" not in a.skip:
-        print(f"Cross-validation ({CV_FOLDS} folds)...", flush=True)
+        log.info("Cross-validation (%d folds)...", CV_FOLDS)
         tabpfn_folds = clf.cross_validate(clf.tabpfn(), X[mask], y, n_jobs=jobs)
         if a.no_nested:
             xgb_folds = clf.cross_validate(clf.xgboost(params), X_xgb[mask], y, n_jobs=jobs)
         else:
-            print("XGBoost: nested cross-validation (Optuna in each fold)...", flush=True)
+            log.info("XGBoost: nested cross-validation (Optuna in each fold)...")
             xgb_folds, fold_params = clf.nested_cross_validate(X_xgb[mask], y, n_jobs=jobs)
             (out / "xgb_params_nested.json").write_text(json.dumps(fold_params, indent=2))
         folds = pd.concat([tabpfn_folds.assign(model="TabPFN"), xgb_folds.assign(model="XGBoost")])
         folds.to_csv(out / "cv_metrics.csv", index_label="fold")
-        print(clf.summarize(folds))
+        log.info("Metrics, mean ± standard deviation over the folds:\n%s", clf.summarize(folds))
         diff = clf.paired_differences(folds)
         diff.to_csv(out / "paired_differences.csv", index_label="metric")
-        print(diff)
+        log.info("Paired differences, fold by fold:\n%s", diff)
 
     if "importances" not in a.skip:
-        print("Permutation importance...", flush=True)
+        log.info("Permutation importance...")
         model = clf.tabpfn().fit(X_train, y_train)
         clf.importances(model, X_test, y_test, FEATURES, n_repeats=N_PERMUTATIONS_TABPFN) \
             .to_csv(out / "importances_tabpfn.csv")
@@ -90,7 +95,7 @@ def main():
             .to_csv(out / "importances_xgboost.csv")
 
     if "bootstrap" not in a.skip:
-        print(f"Bootstrap ({N_BOOTSTRAP} TabPFN models) on the BCUs...", flush=True)
+        log.info("Bootstrap (%d TabPFN models) on the BCUs...", N_BOOTSTRAP)
         bcu = (df["CLASS"] == "BCU").to_numpy()
         mean, std = clf.bootstrap_pbll(X_train, y_train, X[bcu], n_jobs=jobs)
         pd.DataFrame({"Source_Name": df.loc[bcu, "Source_Name"], "BLL_Proba": mean, "Uncertainty": std}) \
