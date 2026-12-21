@@ -10,17 +10,12 @@ claims, and recover the paper's numbers from the published table:
     hyperparameters searched on the training part only) and paired differences between two models.
 The tests that read data/ are skipped if the files are missing.
 """
-import os
-import sys
-
 import numpy as np
 import pandas as pd
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-
-from blazarpfn.analysis import population, population_stats                       # noqa: E402
-from blazarpfn.config import DATA_DIR, FEATURES, FITS_4LAC_LOW, REFERENCE_CSV       # noqa: E402
+from blazarpfn.analysis import population, population_stats
+from blazarpfn.config import DATA_DIR, FEATURES, FITS_4LAC_LOW, REFERENCE_CSV
 
 needs_data = pytest.mark.skipif(not (DATA_DIR / FITS_4LAC_LOW).exists(), reason="data missing from data/")
 needs_reference = pytest.mark.skipif(not (DATA_DIR / REFERENCE_CSV).exists(), reason="published table missing")

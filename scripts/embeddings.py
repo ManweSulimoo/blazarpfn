@@ -9,16 +9,13 @@ Writes to results/:
 If data/df_blazar_unification.csv (the published table) is present, the projection is brought into its frame.
 """
 import argparse
-import os
-import sys
 from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from blazarpfn.config import ROOT                                       # noqa: E402
-from blazarpfn.dataframe import build_4lac                              # noqa: E402
-from blazarpfn.embeddings import blazar_embeddings, load_reference      # noqa: E402
+from blazarpfn.config import ROOT
+from blazarpfn.dataframe import build_4lac
+from blazarpfn.embeddings import blazar_embeddings, load_reference
 
 
 def main():
